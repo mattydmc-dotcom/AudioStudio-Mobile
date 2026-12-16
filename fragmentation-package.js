@@ -38,10 +38,36 @@ const FragmentationPackage = (() => {
         const ext=String(name).split('.').pop().toLowerCase();
         return Object.hasOwn(types,ext)?types[ext]:null;
     }
+    const crcTable=Uint32Array.from({length:256},(_,i)=>{
+        for(let k=0;k<8;k++)i=(i&1)?(0xedb88320^(i>>>1)):(i>>>1);
+        return i>>>0;
+    });
     async function checkPNG(cover){
-        require(cover.size>=24&&cover.size<=MAX_COVER,'Grafica PNG non valida o superiore a 12 MB');
-        const b=new Uint8Array(await cover.slice(0,8).arrayBuffer());
-        require([137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v),'La grafica deve essere un PNG originale');
+        require(cover && cover.size>=57&&cover.size<=MAX_COVER,'Grafica PNG non valida o superiore a 12 MB');
+        const b=new Uint8Array(await cover.arrayBuffer()), v=new DataView(b.buffer);
+        const invalid='Grafica PNG danneggiata o incompleta';
+        require([137,80,78,71,13,10,26,10].every((n,i)=>b[i]===n),'La grafica deve essere un PNG originale');
+        let offset=8,header=false,data=false,ended=false;
+        while(offset+12<=b.length){
+            const len=v.getUint32(offset), start=offset+8, end=start+len;
+            require(end+4<=b.length,invalid);
+            const type=String.fromCharCode(...b.subarray(offset+4,start));
+            require(/^[A-Za-z]{4}$/.test(type),invalid);
+            let crc=0xffffffff;
+            for(let i=offset+4;i<end;i++)crc=crcTable[(crc^b[i])&255]^(crc>>>8);
+            require(((crc^0xffffffff)>>>0)===v.getUint32(end),invalid);
+            if(!header){
+                require(type==='IHDR'&&len===13&&v.getUint32(start)>0&&v.getUint32(start+4)>0,invalid);
+                header=true;
+            }else require(type!=='IHDR',invalid);
+            if(type==='IDAT'&&len>0)data=true;
+            offset=end+4;
+            if(type==='IEND'){
+                require(len===0&&data&&offset===b.length,invalid);
+                ended=true;break;
+            }
+        }
+        require(header&&data&&ended,invalid);
     }
     async function build({episode,audio,cover,chapters,duration}){
         episode=normalizeEpisode(episode);
