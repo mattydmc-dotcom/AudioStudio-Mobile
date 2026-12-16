@@ -49,11 +49,11 @@ with sync_playwright() as pw:
     page.locator('#expandPlayer').click()
     # Inject a failed database save; previous state must survive.
     p2=build(8,'00:00:00 New\n00:00:03 Next')
-    page.evaluate("window.originalSave=save;save=async()=>{throw Error('test forced failure')}")
+    page.evaluate("()=>{window.originalSave=save;save=async()=>{throw Error('test forced failure')};}")
     upload(p2)
     assert page.evaluate("current.id==='fragmentation-998' && audio.currentTime>=5 && items.find(x=>x.id==='fragmentation-998').chapters[0].name==='First'")
     assert 'test forced failure' in dialogs[-1]
-    page.evaluate('save=window.originalSave')
+    page.evaluate('()=>{save=window.originalSave;}')
     upload(p2)
     assert page.evaluate("items.filter(x=>x.id==='fragmentation-998').length===1 && items.find(x=>x.id==='fragmentation-998').chapters[0].name==='New' && +localStorage.getItem('pos:fragmentation-998')>=5")
     page.locator('#nav button[data-page="Home"]').click()
