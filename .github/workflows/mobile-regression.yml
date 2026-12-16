@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, consolidation-0.3.3]
+    branches: [main, atmosphere-0.4.0]
 permissions:
   contents: read
 jobs:
@@ -30,3 +30,9 @@ jobs:
           python -m http.server 8765 --bind 127.0.0.1 > /tmp/mobile-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           python tests/browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atmosphere-mobile-screenshots
+          path: artifacts/*.png
+          if-no-files-found: warn
