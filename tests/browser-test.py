@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     page.goto('http://127.0.0.1:8765/')
     page.evaluate('navigator.serviceWorker.ready')
     page.wait_for_function('!!navigator.serviceWorker.controller')
-    assert page.title()=='AudioStudio Mobile 0.4.3'
+    assert page.title()=='AudioStudio Mobile 0.4.4'
 
     # Atmosphere layout checks on a phone-sized viewport.
     assert page.locator('#quickNav').is_hidden()
@@ -174,6 +174,25 @@ with sync_playwright() as pw:
     page.locator('#nav button[data-page="DJ Set"]').click()
     assert page.locator('.setCard').count()==2
     page.screenshot(path='artifacts/08-dj-imports.png')
+    # Bluetooth diagnostics are opt-in, local, bounded and do not change playback.
+    page.locator('#nav button[data-page="Impostazioni"]').click()
+    page.locator('#audioLogToggle').evaluate("(el)=>{el.closest('details').open=true;}")
+    page.locator('#audioLogToggle').click()
+    assert page.evaluate("localStorage.getItem('audio-diagnostic-enabled')")=='1'
+    page.locator('#nav button[data-page="DJ Set"]').click()
+    page.locator('[data-id="'+raw_id+'"]').click()
+    page.wait_for_function('audio.readyState>=1&&!audio.paused')
+    page.locator('#play').click()
+    page.wait_for_function("getAudioLog().some(x=>x.event==='audio:pause')")
+    page.evaluate("remotePlay()")
+    page.wait_for_function("getAudioLog().some(x=>x.event==='remote:play-resolved')")
+    page.locator('#play').click()
+    page.locator('#expandPlayer').click()
+    page.locator('#nav button[data-page="Impostazioni"]').click()
+    page.locator('#audioLogToggle').evaluate("(el)=>{el.closest('details').open=true;}")
+    assert 'remote:play' in page.locator('#audioLogText').input_value()
+    page.locator('#audioLogToggle').click()
+    assert page.evaluate("localStorage.getItem('audio-diagnostic-enabled')") is None
     assert not errors,errors
     print('PASS: offline reload, audio, artwork, theme independence, chapter seek, failed update, replacement, no duplicate, resume; no JS errors.')
     browser.close()
