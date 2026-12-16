@@ -14,7 +14,7 @@ on:
         default: '5'
 jobs:
   stress:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
       TEST_HOURS: ${{ inputs.hours || '5' }}
