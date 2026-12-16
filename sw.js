@@ -1,5 +1,5 @@
-const CACHE='as-mobile-033-fragmentation-r1';
-const ASSETS=['./','./index.html','./app.js','./library-package.js','./fragmentation-package.js','./fonts/Jost.ttf','./manifest.json','./icon.svg','./apple-touch-icon-v2.png'];
+const CACHE='as-mobile-040-atmosphere';
+const ASSETS=['./','./index.html','./atmosphere.css','./app.js','./library-package.js','./fragmentation-package.js','./fonts/Jost.ttf','./manifest.json','./icon.svg','./apple-touch-icon-v2.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
     await cache.addAll(ASSETS.map(path=>new Request(path,{cache:'reload'})));

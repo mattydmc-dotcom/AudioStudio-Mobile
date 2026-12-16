@@ -3,6 +3,7 @@ from pathlib import Path
 import base64
 
 with sync_playwright() as pw:
+    Path('artifacts').mkdir(exist_ok=True)
     browser=pw.chromium.launch(args=['--no-sandbox'])
     ctx=browser.new_context(viewport={'width':390,'height':844})
     page=ctx.new_page()
@@ -16,7 +17,13 @@ with sync_playwright() as pw:
     page.goto('http://127.0.0.1:8765/')
     page.evaluate('navigator.serviceWorker.ready')
     page.wait_for_function('!!navigator.serviceWorker.controller')
-    assert page.title()=='AudioStudio Mobile 0.3.3'
+    assert page.title()=='AudioStudio Mobile 0.4.0'
+
+    # Atmosphere layout checks on a phone-sized viewport.
+    assert page.locator('#quickNav').is_hidden()
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")== '#648575'
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path='artifacts/01-home-empty.png')
     page.locator('#nav button[data-page="DJ Set"]').click()
     cover='data:image/png;base64,'+base64.b64encode(Path(__file__).parent.parent.joinpath('apple-touch-icon-v2.png').read_bytes()).decode()
     def build(duration, names):
@@ -42,7 +49,18 @@ with sync_playwright() as pw:
     assert page.evaluate("items.find(x=>x.id==='fragmentation-998').episodeArt")==cover
     page.locator('[data-id="fragmentation-998"]').first.click()
     page.wait_for_function('audio.readyState>=1')
+    # Compact mini player and single navigation must not overlap.
+    mini=page.locator('#player').bounding_box()
+    nav=page.locator('#nav').bounding_box()
+    assert mini['height'] <= 80 and mini['y']+mini['height'] <= nav['y']+1
+    assert page.locator('#playerArt').is_visible()
+    assert page.locator('#playerArtist').is_visible()
+    assert page.locator('#back').is_hidden()
+    page.screenshot(path='artifacts/02-dj-set.png')
     page.locator('#expandPlayer').click()
+    assert page.locator('#back').is_visible()
+    assert page.locator('#forward').is_visible()
+    page.screenshot(path='artifacts/03-expanded.png')
     page.locator('#fullChapters [data-time="5"]').click()
     page.wait_for_function('audio.currentTime>=5 && document.querySelector("#currentChapter").textContent==="Second"')
     page.locator('#play').click()
@@ -58,8 +76,22 @@ with sync_playwright() as pw:
     assert page.evaluate("items.filter(x=>x.id==='fragmentation-998').length===1 && items.find(x=>x.id==='fragmentation-998').chapters[0].name==='New' && +localStorage.getItem('pos:fragmentation-998')>=5")
     page.locator('#nav button[data-page="Home"]').click()
     assert page.locator('.episodeArt').get_attribute('src')==cover
+    page.screenshot(path='artifacts/04-home-filled.png')
+    for width in [320,390,430]:
+        page.set_viewport_size({'width':width,'height':844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),width
+        assert page.locator('#nav').bounding_box()['width']<=width
+    page.set_viewport_size({'width':390,'height':844})
+    page.locator('#nav button[data-page="Libreria"]').click()
+    page.screenshot(path='artifacts/05-library.png')
     page.locator('#nav button[data-page="Impostazioni"]').click()
     page.locator('[data-color="#DDB578"]').click()
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")=='#DDB578'
+    page.locator('#mode').select_option('dark')
+    assert page.evaluate("document.documentElement.style.colorScheme")=='dark'
+    page.locator('#mode').select_option('light')
+    page.locator('[data-color="#648575"]').click()
+    assert page.evaluate("localStorage.accent")=='#648575'
     page.locator('#nav button[data-page="Home"]').click()
     assert page.locator('.episodeArt').get_attribute('src')==cover
     ctx.set_offline(True)
