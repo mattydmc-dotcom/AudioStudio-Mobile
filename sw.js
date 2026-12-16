@@ -1,4 +1,4 @@
-const CACHE='as-mobile-042-themes';
+const CACHE='as-mobile-043-dj-import';
 const ASSETS=['./','./index.html','./atmosphere.css','./app.js','./library-package.js','./fragmentation-package.js','./fonts/Jost.ttf','./manifest.json','./icon.svg','./apple-touch-icon-v2.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
     const cache=await caches.open(CACHE);

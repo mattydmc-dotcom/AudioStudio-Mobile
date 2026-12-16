@@ -105,3 +105,6 @@ nav button:focus-visible{outline-offset:-2px}
 #player.expanded #fullChapters .track.active{background:var(--player-highlight,color-mix(in srgb,var(--accent) 45%,#102a26));border-radius:7px;border:0}
 #player.expanded #fullChapters .track span{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:350px){.brand h1{font-size:16px}.brand span{font-size:15px}.brand{gap:4px}.brand svg{width:29px;height:29px}nav button{font-size:9px}#player:not(.expanded){grid-template-columns:42px minmax(0,1fr) 28px 36px;padding:8px 9px;gap:1px 5px}#player:not(.expanded) #playerArt{width:42px;height:42px}.hero h2{letter-spacing:1px}.hero p{font-size:18px}}
+
+.episodeImport .episodePackageImport{margin-top:11px;background:var(--panel);color:var(--fg);border:1px solid var(--accent)}
+.episodeImport .libraryImport:has(input:disabled){opacity:.6;pointer-events:none}
