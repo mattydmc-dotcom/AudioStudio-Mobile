@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     page.goto('http://127.0.0.1:8765/')
     page.evaluate('navigator.serviceWorker.ready')
     page.wait_for_function('!!navigator.serviceWorker.controller')
-    assert page.title()=='AudioStudio Mobile 0.4.2'
+    assert page.title()=='AudioStudio Mobile 0.4.3'
 
     # Atmosphere layout checks on a phone-sized viewport.
     assert page.locator('#quickNav').is_hidden()
@@ -152,6 +152,28 @@ with sync_playwright() as pw:
     page.evaluate("()=>{audio.dispatchEvent(new Event('ended'))}")
     page.wait_for_function('current.id===activePlaylist.ids[1]')
     assert page.locator('#player:not(.expanded)').is_visible()
+    # Raw sets have their own visible importer and do not replace the Fragmentation hero.
+    page.locator('#nav button[data-page="DJ Set"]').click()
+    assert page.get_by_label('Importa DJ set',exact=True).is_visible()
+    assert page.get_by_label('Importa episodio ufficiale',exact=True).is_visible()
+    page.locator('#import').set_input_files({'name':'Work In Progress.wav','mimeType':'audio/wav','buffer':wav.getvalue()})
+    page.wait_for_function("items.some(x=>x.frag&&x.source==='dj-audio'&&x.name==='Work In Progress.wav')")
+    assert page.locator('.setCard').count()==2
+    raw_id=page.evaluate("items.find(x=>x.source==='dj-audio').id")
+    page.locator('[data-id="'+raw_id+'"]').click()
+    assert page.locator('#player.expanded').is_visible()
+    assert page.locator('#playerArtist').inner_text()=='DJ Set'
+    page.locator('#expandPlayer').click()
+    page.locator('#nav button[data-page="Home"]').click()
+    assert page.locator('.episodeArt').get_attribute('src')==cover
+    assert page.locator('.episodeInfo p').inner_text()=='Episode 998'
+    page.locator('#nav button[data-page="Libreria"]').click()
+    assert not page.locator('#libraryTracks [data-id="'+raw_id+'"]').count()
+    page.reload()
+    page.wait_for_function("items.some(x=>x.source==='dj-audio')")
+    page.locator('#nav button[data-page="DJ Set"]').click()
+    assert page.locator('.setCard').count()==2
+    page.screenshot(path='artifacts/08-dj-imports.png')
     assert not errors,errors
     print('PASS: offline reload, audio, artwork, theme independence, chapter seek, failed update, replacement, no duplicate, resume; no JS errors.')
     browser.close()
