@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     page.goto('http://127.0.0.1:8765/')
     page.evaluate('navigator.serviceWorker.ready')
     page.wait_for_function('!!navigator.serviceWorker.controller')
-    assert page.title()=='AudioStudio Mobile 0.4.0'
+    assert page.title()=='AudioStudio Mobile 0.4.1'
 
     # Atmosphere layout checks on a phone-sized viewport.
     assert page.locator('#quickNav').is_hidden()
@@ -49,6 +49,9 @@ with sync_playwright() as pw:
     assert page.evaluate("items.find(x=>x.id==='fragmentation-998').episodeArt")==cover
     page.locator('[data-id="fragmentation-998"]').first.click()
     page.wait_for_function('audio.readyState>=1')
+    assert page.locator('#player.expanded').is_visible()
+    assert page.locator('#back').is_visible()
+    page.locator('#expandPlayer').click()
     # Compact mini player and single navigation must not overlap.
     mini=page.locator('#player').bounding_box()
     nav=page.locator('#nav').bounding_box()
@@ -99,6 +102,30 @@ with sync_playwright() as pw:
     page.wait_for_function("items.some(x=>x.id==='fragmentation-998')")
     page.locator('.episodePlay').click()
     page.wait_for_function('audio.readyState>=1 && !audio.paused && audio.currentTime>=5')
+    assert page.locator('#player.expanded').is_visible()
+    page.locator('#expandPlayer').click()
+    page.locator('#play').click()
+    page.locator('#play').click()
+    assert page.locator('#player:not(.expanded)').is_visible()
+    # Ordinary audio and playlist starts must also open full-screen.
+    page.locator('#nav button[data-page="Libreria"]').click()
+    import io, wave
+    wav=io.BytesIO()
+    with wave.open(wav,'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(bytes(8000*2*10))
+    page.locator('#import').set_input_files([{'name':'A.wav','mimeType':'audio/wav','buffer':wav.getvalue()},{'name':'B.wav','mimeType':'audio/wav','buffer':wav.getvalue()}])
+    page.wait_for_function('items.filter(x=>!x.frag).length===2')
+    page.locator('#libraryTracks [data-id]').first.click()
+    assert page.locator('#player.expanded').is_visible()
+    page.locator('#expandPlayer').click()
+    page.evaluate("()=>{playlists.push({name:'Test',ids:items.filter(x=>!x.frag).map(x=>x.id)});persist();}")
+    page.locator('#nav button[data-page="Playlist"]').click()
+    page.locator('[data-pl]').first.click()
+    assert page.locator('#player.expanded').is_visible()
+    page.locator('#expandPlayer').click()
+    page.evaluate("()=>{audio.dispatchEvent(new Event('ended'))}")
+    page.wait_for_function('current.id===activePlaylist.ids[1]')
+    assert page.locator('#player:not(.expanded)').is_visible()
     assert not errors,errors
     print('PASS: offline reload, audio, artwork, theme independence, chapter seek, failed update, replacement, no duplicate, resume; no JS errors.')
     browser.close()
